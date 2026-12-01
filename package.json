@@ -4,6 +4,10 @@
   "description": "Per-turn tool call viewer for DeepSeek Harness Web: an icon button in the turn actions row opens grouped tool calls with source badges, arguments, results, durations and failure reasons",
   "license": "MIT",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ChaseRabbit/dsh-turn-tools.git"
+  },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
