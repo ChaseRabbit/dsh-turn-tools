@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Turn tool calls",
+    "description": "Adds a tools pill beside the completed-turn usage row; opening it lists the tools called in that turn with their source (built-in, plugin family, or MCP server).",
+    "detail": "docs/DETAIL.md"
+  }
+}
