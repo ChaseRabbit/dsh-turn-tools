@@ -28,7 +28,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const reactDom = require('react-dom');
-    const { useState, useRef, useEffect, useId } = React;
+    const { useState, useRef, useEffect, useLayoutEffect } = React;
     const h = React.createElement;
     const createPortal = reactDom.createPortal;
     let Tooltip = null;
@@ -112,7 +112,10 @@ window.__ModuleLoader__.load({
 }
 .dsh-tt-icon { flex: none; width: 16px; height: 16px; display: inline-flex; }
 
-/* Anchored details panel (host stat-dialog skin). */
+/* Details panel (host stat-dialog skin). Positioned by JS relative to the
+   trigger: above when it fits, else below, else the roomier side with an
+   inner scroll. Explicit pixel insets cannot fall back to the viewport
+   origin the way failed CSS anchor resolution does with tall content. */
 .dsh-tt-panel {
   position: fixed; z-index: 1100; box-sizing: border-box;
   width: max-content;
@@ -127,25 +130,12 @@ window.__ModuleLoader__.load({
   color: var(--dsw-alias-label-secondary); cursor: default;
   max-height: calc(100dvh - 24px); overflow-x: hidden; overflow-y: auto;
   margin: 0;
-  position-area: none;
-  top: auto;
-  bottom: max(12px, calc(anchor(top) + 8px));
-  left: max(12px, anchor(left));
-  right: 12px;
-  position-try-fallbacks: --dsh-tt-opposite, --dsh-tt-viewport;
+  visibility: hidden;
   animation: dsh-tt-in 120ms cubic-bezier(0, 0, 0.2, 1);
 }
 @keyframes dsh-tt-in {
   from { opacity: 0; translate: 0 2px; }
   to { opacity: 1; translate: 0 0; }
-}
-@position-try --dsh-tt-opposite {
-  top: max(12px, calc(anchor(bottom) + 8px)); bottom: auto;
-}
-@position-try --dsh-tt-viewport {
-  position-area: none;
-  top: max(12px, var(--dsh-frame-overlay-top, 12px)); bottom: 12px;
-  left: 12px; right: 12px;
 }
 
 /* Panel heading: title left, tabular stat cluster right (failures and
@@ -468,7 +458,6 @@ window.__ModuleLoader__.load({
       const [open, setOpen] = useState(false);
       const rootRef = useRef(null);
       const panelRef = useRef(null);
-      const anchorName = '--dsh-tt-' + useId().replaceAll(':', '');
 
       useEffect(() => {
         if (!open) return undefined;
@@ -488,6 +477,57 @@ window.__ModuleLoader__.load({
         };
       }, [open]);
 
+      /* Pixel-anchored placement: above the trigger when it fits, else
+         below, else the roomier side with an inner scroll. Recomputed
+         whenever the panel's content resizes (group expand/collapse). */
+      useLayoutEffect(() => {
+        if (!open) return undefined;
+        const position = () => {
+          const trigger = rootRef.current;
+          const panel = panelRef.current;
+          if (trigger === null || panel === null) return;
+          const rect = trigger.getBoundingClientRect();
+          const margin = 12;
+          const gap = 8;
+          const viewportH = window.innerHeight;
+          const viewportW = window.innerWidth;
+          panel.style.maxHeight = '';
+          const height = panel.offsetHeight;
+          const width = panel.offsetWidth;
+          const spaceAbove = rect.top - gap - margin;
+          const spaceBelow = viewportH - rect.bottom - gap - margin;
+          let top;
+          if (height <= spaceAbove) {
+            top = rect.top - gap - height;
+          } else if (height <= spaceBelow) {
+            top = rect.bottom + gap;
+          } else if (spaceAbove >= spaceBelow) {
+            const cap = Math.max(160, spaceAbove);
+            panel.style.maxHeight = cap + 'px';
+            top = rect.top - gap - Math.min(height, cap);
+          } else {
+            const cap = Math.max(160, spaceBelow);
+            panel.style.maxHeight = cap + 'px';
+            top = rect.bottom + gap;
+          }
+          let left = rect.left;
+          if (left + width > viewportW - margin) left = viewportW - margin - width;
+          if (left < margin) left = margin;
+          panel.style.top = Math.round(top) + 'px';
+          panel.style.left = Math.round(left) + 'px';
+          panel.style.visibility = 'visible';
+        };
+        position();
+        const observer = new ResizeObserver(position);
+        if (panelRef.current !== null) observer.observe(panelRef.current);
+        window.addEventListener('resize', position);
+        return () => {
+          observer.disconnect();
+          window.removeEventListener('resize', position);
+          if (panelRef.current !== null) panelRef.current.style.visibility = '';
+        };
+      }, [open]);
+
       const settledById = new Map(view.settled.map((s) => [s.callId, s]));
       const groups = aggregate(view.calls, view.settled);
       for (const group of groups) group.settledById = settledById;
@@ -503,7 +543,7 @@ window.__ModuleLoader__.load({
         onClick: () => { setOpen(!open); },
       }, h('span', { className: 'dsh-tt-icon' }, WrenchIcon(16)));
 
-      return h('span', { ref: rootRef, className: 'dsh-tt-wrap', style: { anchorName } },
+      return h('span', { ref: rootRef, className: 'dsh-tt-wrap' },
         Tooltip !== null
           ? h(Tooltip, { label: t('action.aria'), side: 'bottom', disabled: open }, triggerButton)
           : h('span', { title: t('action.aria') }, triggerButton),
@@ -513,7 +553,6 @@ window.__ModuleLoader__.load({
             className: 'dsh-tt-panel',
             role: 'dialog',
             'aria-label': t('panel.title'),
-            style: { positionAnchor: anchorName },
           },
             h('div', { className: 'dsh-tt-title' },
               h('span', { className: 'dsh-tt-titleLabel' }, WrenchIcon(14), t('panel.title')),

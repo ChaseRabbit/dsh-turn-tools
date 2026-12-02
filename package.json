@@ -1,6 +1,6 @@
 {
   "name": "dsh-turn-tools",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Per-turn tool call viewer for DeepSeek Harness Web: an icon button in the turn actions row opens grouped tool calls with source badges, arguments, results, durations and failure reasons",
   "license": "MIT",
   "type": "module",
@@ -22,7 +22,8 @@
     "docs",
     "icon.svg",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "scripts/release.ps1"
   ],
   "keywords": [
     "dsh",
